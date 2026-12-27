@@ -45,34 +45,31 @@ Most AI tutors feel like English text chatbots — not a real classroom. Million
 
 ## Demo Video
 
-> **Replace the placeholder below with your final demo video link or embed.**
+<video src="docs/demo/vishwaguru-demo.mp4" controls width="100%" poster="docs/screenshots/04-live-classroom.png">
+  Your browser does not support embedded video playback.
+</video>
 
-<!-- Option A: YouTube / Loom link with thumbnail -->
-<!-- [![Watch the विश्वगुरु Demo Video](docs/screenshots/01-setup-path.png)](https://YOUR_VIDEO_LINK_HERE) -->
-
-- **Full Walkthrough (2 min):** `[Add YouTube / Loom / Drive link here]`
-- **Suggested Demo Flow to Record:**
-  1. Non-scrollable **Setup Path** → click **Science** or **MPSC & UPSC** → pick subtopic & level → pick **Marathi / Hindi**, preview a **Bulbul v4 Flash** voice, pick an animated character → **Start Live AI Class**.
-  2. Show the **Teams-style classroom**, live animated lip-sync, progressive **Smartboard diagram + handwritten worked example**, and karaoke **CC** captions.
-  3. Tap **Open Mic** once → show personalized greeting by name + `5s` countdown → ask a **code-mixed doubt aloud** → watch **Saaras v4** transcribe, **Sarvam 105B** answer, and the teacher **ask "Ab clear hai?"**.
-  4. Show **checkpoint MCQs** with instant result, **Materials drawer** (real YouTube lectures + **Download Revision PDF** + **Print Native Script PDF**), **Style X-Ray** (`mayura:v1`), and **Previous Classes** resume.
+- **Direct Video Link:** [Watch / Download Full Demo (`vishwaguru-demo.mp4`)](docs/demo/vishwaguru-demo.mp4)
+- **What the demo showcases:**
+  1. Non-scrollable **Setup Path** → **Science / MPSC & UPSC** → subtopic & level modal → **Indian language, Bulbul v4 Flash voice preview, and animated teacher character** → **Start Live AI Class**.
+  2. **Teams-style classroom**, animated lip-sync, progressive **Smartboard diagram + handwritten worked example**, and karaoke **CC** captions.
+  3. One-tap **Open Mic** → personalized greeting by name + `5s` countdown → **code-mixed doubt** → **Saaras v4** transcription, **Sarvam 105B** answer, and clarity check.
+  4. **Checkpoint MCQs** with instant score, **Materials drawer** (live YouTube lectures + **Download Revision PDF** + **Print Native Script PDF**), **Style X-Ray**, and **Previous Classes** resume.
 
 ---
 
 ## Screenshots
 
-> Add your screenshots inside `docs/screenshots/` using the filenames below so they render automatically on GitHub.
-
 | Screen | Preview |
 |---|---|
-| **1. Setup Path (Non-Scrollable SaaS Shell)** | `![Setup Path](docs/screenshots/01-setup-path.png)` |
-| **2. Subtopic & Level Modal (with Custom Chapter Input)** | `![Subtopic Modal](docs/screenshots/02-subtopic-modal.png)` |
-| **3. Language, Voice Preview & Live Character Picker** | `![Voice and Avatar Picker](docs/screenshots/03-voice-avatar-modal.png)` |
-| **4. Microsoft Teams-Style Live Classroom & Smartboard** | `![Live Classroom](docs/screenshots/04-live-classroom.png)` |
-| **5. Hands-Free Mic Flow, Clarity Check & Slide MCQs** | `![Doubt and MCQs](docs/screenshots/05-doubt-and-mcqs.png)` |
-| **6. Study Materials Drawer (YouTube + PDF Export)** | `![Study Materials](docs/screenshots/06-materials-drawer.png)` |
-| **7. Previous Classes Dashboard (Grid / Table View)** | `![Previous Classes](docs/screenshots/07-previous-classes.png)` |
-| **8. Mobile Responsive Classroom View** | `![Mobile View](docs/screenshots/08-mobile-view.png)` |
+| **1. Setup Path (Non-Scrollable SaaS Shell)** | ![Setup Path](docs/screenshots/01-setup-path.png) |
+| **2. Subtopic & Level Modal (with Custom Chapter Input)** | ![Subtopic Modal](docs/screenshots/02-subtopic-modal.png) |
+| **3. Language, Voice Preview & Live Character Picker** | ![Voice and Avatar Picker](docs/screenshots/03-voice-avatar-modal.png) |
+| **4. Microsoft Teams-Style Live Classroom & Smartboard** | ![Live Classroom](docs/screenshots/04-live-classroom.png) |
+| **5. Post-Slide Checkpoint MCQs & Instant Result** | ![Checkpoint MCQs](docs/screenshots/05-doubt-and-mcqs.png) |
+| **6. Study Materials Drawer (YouTube + PDF Export)** | ![Study Materials](docs/screenshots/06-materials-drawer.png) |
+| **7. Previous Classes Dashboard (Grid / Table View)** | ![Previous Classes](docs/screenshots/07-previous-classes.png) |
+| **8. Mobile Responsive Classroom View** | <img src="docs/screenshots/08-mobile-view.png" alt="Mobile View" width="280" /> |
 
 ---
 
@@ -189,7 +186,9 @@ saravam_hackthon/
 │   ├── sarvam_service.py         # Parallel Sarvam orchestration & classroom state machine
 │   └── main.py                   # FastAPI REST endpoints + built SPA static server
 ├── docs/
-│   └── screenshots/              # Add your demo screenshots here
+│   ├── demo/
+│   │   └── vishwaguru-demo.mp4   # Embedded walkthrough demo video
+│   └── screenshots/              # 8 embedded UI screenshots (01–08)
 └── frontend/
     ├── index.html                # Brand favicon & Google Fonts (Rozha One, Fraunces, Caveat, Noto Sans Indic)
     ├── package.json
@@ -235,7 +234,7 @@ Create a `.env` file in the project root:
 ```env
 SARVAM_API_KEY=your_sarvam_api_key_here
 ```
-> `.env` is already included in `.gitignore`. You can also update this key later directly from the **Settings** modal inside the app.
+> You can also update this key later directly from the **Settings** modal inside the app.
 
 ### Step 3 — Install Python Dependencies
 ```bash
