@@ -45,11 +45,12 @@ Most AI tutors feel like English text chatbots — not a real classroom. Million
 
 ## Demo Video
 
-<video src="docs/demo/vishwaguru-demo.mp4" controls width="100%" poster="docs/screenshots/04-live-classroom.png">
-  Your browser does not support embedded video playback.
-</video>
+> **Click the preview below to watch the full demo video** (`vishwaguru-demo.mp4` — GitHub blocks inline `<video>` players for relative repo paths, so clicking opens the video directly in your browser).
 
-- **Direct Video Link:** [Watch / Download Full Demo (`vishwaguru-demo.mp4`)](docs/demo/vishwaguru-demo.mp4)
+[![▶ Watch the विश्वगुरु Demo Video](docs/screenshots/04-live-classroom.png)](https://github.com/garadshubham928/VishwaGuru/raw/main/docs/demo/vishwaguru-demo.mp4)
+
+- **Watch / Stream Directly:** [Play `vishwaguru-demo.mp4` (Direct MP4)](https://github.com/garadshubham928/VishwaGuru/raw/main/docs/demo/vishwaguru-demo.mp4)
+- **View in GitHub:** [Open `docs/demo/vishwaguru-demo.mp4`](https://github.com/garadshubham928/VishwaGuru/blob/main/docs/demo/vishwaguru-demo.mp4)
 - **What the demo showcases:**
   1. Non-scrollable **Setup Path** → **Science / MPSC & UPSC** → subtopic & level modal → **Indian language, Bulbul v4 Flash voice preview, and animated teacher character** → **Start Live AI Class**.
   2. **Teams-style classroom**, animated lip-sync, progressive **Smartboard diagram + handwritten worked example**, and karaoke **CC** captions.
