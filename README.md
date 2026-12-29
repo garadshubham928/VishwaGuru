@@ -19,6 +19,35 @@
 
 ---
 
+## Table of Contents
+
+1. [What is विश्वगुरु?](#what-is-विश्वगुरु)
+2. [Why This Idea?](#why-this-idea)
+3. [Demo Video](#demo-video)
+4. [Screenshots](#screenshots)
+5. [Sarvam AI Stack Used](#sarvam-ai-stack-used)
+6. [System Architecture](#system-architecture)
+   - [Key Engineering Decisions](#key-engineering-decisions)
+7. [Live Classroom State Machine](#live-classroom-state-machine)
+8. [Supported Indian Languages & Voices](#supported-indian-languages--voices)
+9. [Project Structure](#project-structure)
+10. [Step-by-Step Setup from Scratch](#step-by-step-setup-from-scratch)
+    - [Prerequisites](#prerequisites)
+    - [Step 1 — Clone the Repository](#step-1--clone-the-repository)
+    - [Step 2 — Configure Your Sarvam API Key](#step-2--configure-your-sarvam-api-key)
+    - [Step 3 — Install Python Dependencies](#step-3--install-python-dependencies)
+    - [Step 4 — Verify Your Sarvam API Connection](#step-4--verify-your-sarvam-api-connection-optional)
+    - [Step 5 — Install Frontend Dependencies & Build](#step-5--install-frontend-dependencies--build)
+    - [Step 6 — Run the Application](#step-6--run-the-application)
+    - [Optional: Development Mode (Hot Reload)](#optional-development-mode-hot-reload)
+11. [How to Test Every Feature](#how-to-test-every-feature)
+12. [API Reference](#api-reference)
+13. [Client-Side Persistence (`localStorage`)](#client-side-persistence-localstorage)
+14. [Troubleshooting](#troubleshooting)
+15. [Roadmap](#roadmap)
+
+---
+
 ## What is विश्वगुरु?
 
 **विश्वगुरु (VishwaGuru)** turns static AI chat into a **Microsoft Teams-style, live 1-on-1 AI classroom** built specifically for Indian learners.
