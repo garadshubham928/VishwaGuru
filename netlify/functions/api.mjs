@@ -24,15 +24,29 @@ const {
 const LANGUAGES = Object.fromEntries(LANGUAGES_LIST.map((l) => [l.code, l]));
 const greetingCache = new Map();
 
-function getApiKey() {
-  const key = (process.env.SARVAM_API_KEY || '').trim().replace(/^["']|["']$/g, '');
-  return key;
+function sanitizeKey(raw) {
+  const cleaned = String(raw || '').trim().replace(/^["']|["']$/g, '');
+  if (!cleaned || /[\r\n\s]/.test(cleaned)) return '';
+  return cleaned;
 }
 
-function requireApiKey() {
-  const key = getApiKey();
+function maskKey(key) {
+  if (!key) return '';
+  return key.length > 10 ? `${key.slice(0, 5)}••••${key.slice(-4)}` : '••••';
+}
+
+function getHeaderApiKey(req) {
+  return sanitizeKey(req?.headers?.get('x-sarvam-api-key'));
+}
+
+function getApiKey(req) {
+  return getHeaderApiKey(req) || sanitizeKey(process.env.SARVAM_API_KEY);
+}
+
+function requireApiKey(overrideKey = '') {
+  const key = sanitizeKey(overrideKey) || sanitizeKey(process.env.SARVAM_API_KEY);
   if (!key) {
-    throw new Error('SARVAM_API_KEY is not configured in Netlify Environment Variables.');
+    throw new Error('SARVAM_API_KEY is not configured. Add it in Settings or Netlify Environment Variables.');
   }
   return key;
 }
@@ -43,7 +57,7 @@ function jsonResponse(body, status = 200, extraHeaders = {}) {
     headers: {
       'Content-Type': 'application/json; charset=utf-8',
       'Access-Control-Allow-Origin': '*',
-      'Access-Control-Allow-Headers': 'Content-Type',
+      'Access-Control-Allow-Headers': 'Content-Type, X-Sarvam-Api-Key',
       'Access-Control-Allow-Methods': 'GET, POST, OPTIONS',
       ...extraHeaders,
     },
@@ -96,8 +110,8 @@ function extractJson(raw) {
   }
 }
 
-async function sarvamJson(endpoint, payload, timeoutMs = 45000) {
-  const key = requireApiKey();
+async function sarvamJson(endpoint, payload, timeoutMs = 45000, apiKey = '') {
+  const key = requireApiKey(apiKey);
   const controller = new AbortController();
   const timer = setTimeout(() => controller.abort(), timeoutMs);
   try {
@@ -127,21 +141,21 @@ async function sarvamJson(endpoint, payload, timeoutMs = 45000) {
   }
 }
 
-async function chatText(model, messages, temperature = 0.55, maxTokens = 1400, jsonMode = false) {
+async function chatText(model, messages, temperature = 0.55, maxTokens = 1400, jsonMode = false, apiKey = '') {
   const body = { model, messages, temperature, max_tokens: maxTokens };
   if (jsonMode) body.response_format = { type: 'json_object' };
   try {
-    const data = await sarvamJson('v2/chat/completions', body);
+    const data = await sarvamJson('v2/chat/completions', body, 45000, apiKey);
     return data?.choices?.[0]?.message?.content || '';
   } catch {
     delete body.response_format;
     body.model = model === MODELS.dialogue ? MODELS.dialogue : MODELS.professor;
-    const data = await sarvamJson('v1/chat/completions', body);
+    const data = await sarvamJson('v1/chat/completions', body, 45000, apiKey);
     return data?.choices?.[0]?.message?.content || '';
   }
 }
 
-async function synthesizeSpeech(text, languageCode = DEFAULT_LANGUAGE, voiceId = null, pace = 1.0) {
+async function synthesizeSpeech(text, languageCode = DEFAULT_LANGUAGE, voiceId = null, pace = 1.0, apiKey = '') {
   const meta = langMeta(languageCode);
   let speaker = pickVoice(languageCode, voiceId);
   const clampedPace = Math.max(0.7, Math.min(1.3, Number(pace) || 1.0));
@@ -158,7 +172,7 @@ async function synthesizeSpeech(text, languageCode = DEFAULT_LANGUAGE, voiceId =
       pace: clampedPace,
       output_audio_codec: 'mp3',
       enable_preprocessing: true,
-    });
+    }, 45000, apiKey);
   } catch {
     speaker = 'priya';
     data = await sarvamJson('text-to-speech', {
@@ -169,7 +183,7 @@ async function synthesizeSpeech(text, languageCode = DEFAULT_LANGUAGE, voiceId =
       pace: clampedPace,
       output_audio_codec: 'mp3',
       enable_preprocessing: true,
-    });
+    }, 45000, apiKey);
   }
 
   return {
@@ -255,7 +269,7 @@ function extractPrismScore(ans, maxIndex = 3.0, fallback = 0.75) {
   return fallback;
 }
 
-async function scoreStudentTurn(topic, subtopic, level, userText, currentNode) {
+async function scoreStudentTurn(topic, subtopic, level, userText, currentNode, apiKey = '') {
   try {
     const resp = await sarvamJson('v2/systemone', {
       model: MODELS.decisions,
@@ -276,7 +290,7 @@ async function scoreStudentTurn(topic, subtopic, level, userText, currentNode) {
           instructions: 'Does the student explicitly ask to move to the next concept OR show solid readiness to proceed?',
         },
       },
-    }, 15000);
+    }, 15000, apiKey);
     const ans = resp?.answers || {};
     const u = extractPrismScore(ans.understanding, 3.0, 0.7);
     const d = extractPrismScore(ans.question_depth, 3.0, 0.72);
@@ -582,7 +596,14 @@ function buildPrintHtml(req) {
 
 export default async function handler(req) {
   if (req.method === 'OPTIONS') {
-    return jsonResponse({}, 204);
+    return new Response(null, {
+      status: 204,
+      headers: {
+        'Access-Control-Allow-Origin': '*',
+        'Access-Control-Allow-Headers': 'Content-Type, X-Sarvam-Api-Key',
+        'Access-Control-Allow-Methods': 'GET, POST, OPTIONS',
+      },
+    });
   }
 
   const url = new URL(req.url);
@@ -590,6 +611,8 @@ export default async function handler(req) {
   const route = url.pathname
     .replace(/^\/\.netlify\/functions\/api/, '')
     .replace(/^\/api/, '') || '/';
+
+  const activeKey = getApiKey(req);
 
   try {
     if (req.method === 'GET' && route === '/health') {
@@ -601,18 +624,31 @@ export default async function handler(req) {
     }
 
     if (req.method === 'GET' && route === '/settings/status') {
-      const key = getApiKey();
-      const masked = key ? (key.length > 10 ? `${key.slice(0, 5)}••••${key.slice(-4)}` : '••••') : '';
-      return jsonResponse({ has_api_key: Boolean(key), masked_hint: masked, env_file_exists: false, platform: 'netlify' });
+      const headerKey = getHeaderApiKey(req);
+      const key = headerKey || sanitizeKey(process.env.SARVAM_API_KEY);
+      return jsonResponse({
+        has_api_key: Boolean(key),
+        masked_hint: maskKey(key),
+        env_file_exists: false,
+        platform: 'netlify',
+        key_source: headerKey ? 'browser' : (key ? 'env' : 'none'),
+      });
     }
 
     if (req.method === 'POST' && route === '/settings/api-key') {
-      return jsonResponse(
-        {
-          detail: 'On Netlify deployment, set SARVAM_API_KEY under Site configuration → Environment variables and redeploy.',
-        },
-        400
-      );
+      const body = await req.json().catch(() => ({}));
+      const raw = String(body?.api_key || '').trim().replace(/^["']|["']$/g, '');
+      if (!raw || /[\r\n\s]/.test(raw) || raw.length < 8) {
+        return jsonResponse({ detail: 'Please paste a valid Sarvam API key (at least 8 characters, no spaces).' }, 400);
+      }
+      return jsonResponse({
+        status: 'saved',
+        mode: 'browser',
+        platform: 'netlify',
+        key_source: 'browser',
+        has_api_key: true,
+        masked_hint: maskKey(raw),
+      });
     }
 
     if (req.method === 'POST' && route === '/topics/custom') {
@@ -629,7 +665,8 @@ export default async function handler(req) {
         ],
         0.5,
         1200,
-        true
+        true,
+        activeKey
       );
       const d = extractJson(raw);
       const subtopics = (d.subtopics || []).slice(0, 6).map((s, i) => ({
@@ -669,10 +706,10 @@ export default async function handler(req) {
       }
       const speaker = pickVoice(meta.code, voiceId);
       const ck = `${meta.code}|${speaker}|${pace.toFixed(2)}|${text}`;
-      if (greetingCache.has(ck)) return jsonResponse(greetingCache.get(ck));
-      const audio = await synthesizeSpeech(text, meta.code, speaker, pace);
+      if (!getHeaderApiKey(req) && greetingCache.has(ck)) return jsonResponse(greetingCache.get(ck));
+      const audio = await synthesizeSpeech(text, meta.code, speaker, pace, activeKey);
       const res = { text, language_code: meta.code, speaker: audio.speaker, audio_base64: audio.audio_base64, mime_type: 'audio/mpeg' };
-      greetingCache.set(ck, res);
+      if (!getHeaderApiKey(req)) greetingCache.set(ck, res);
       return jsonResponse(res);
     }
 
@@ -682,7 +719,7 @@ export default async function handler(req) {
       const [autoMins, slideCount, durationReason] = computeAdaptiveDuration(b.topic_title, b.subtopic_title, b.level);
       const targetMins = b.duration_minutes ? Math.max(8, Math.min(30, Number(b.duration_minutes))) : autoMins;
       const sysPrompt = `You are an extraordinary IIT professor teaching a LIVE 1-on-1 ADAPTIVE VIDEO CLASS (~${targetMins} min based on ${durationReason}) on ${b.topic_title} -> ${b.subtopic_title} (Level: ${b.level}). ${b.custom_goal ? `Goal: ${b.custom_goal}.` : ''}\n${styleInstruction(b.teaching_style, meta)}\nDesign a ${slideCount}-module sequential syllabus. Keep every field concise so JSON completes cleanly. Return ONLY valid JSON: {"roadmap":["${slideCount} concise module titles"],"slide_title":"heading","board_bullets":["3 short chalkboard lines"],"formula_or_term":"1 highlight","diagram":{"caption":"title","steps":["3-4 short connected labels"]},"written_example":{"title":"Real-World Worked Example","lines":["2-3 short notebook steps"]},"slide_mcqs":[{"question":"MCQ 1","options":["A","B","C","D"],"correct_index":0,"explanation":"1-line why"},{"question":"MCQ 2","options":["A","B","C","D"],"correct_index":1,"explanation":"1-line why"}],"lesson_text":"4-6 crisp conversational sentences","spoken_summary":"natural 4-6 sentence TTS script without markdown","english_summary":"short English summary","analogy":"1 Indian real-world analogy","key_takeaways":["3-4 concise points in English"],"check_question":"1 quick check question","suggested_questions":["3 short follow-ups"]}`;
-      const raw = await chatText(MODELS.professor, [{ role: 'system', content: sysPrompt }, { role: 'user', content: `Begin the live class on ${b.subtopic_title} now!` }], 0.45, 3600, true);
+      const raw = await chatText(MODELS.professor, [{ role: 'system', content: sysPrompt }, { role: 'user', content: `Begin the live class on ${b.subtopic_title} now!` }], 0.45, 3600, true, activeKey);
       const d = extractJson(raw);
       const roadmap = Array.isArray(d.roadmap) && d.roadmap.length >= 4 ? d.roadmap.slice(0, slideCount).map(String) : [
         `Big Picture of ${b.subtopic_title}`, 'Core Foundations', 'How It Works', 'Key Terms & Laws', 'Real-World Examples', 'Summary & Recap',
@@ -718,7 +755,7 @@ export default async function handler(req) {
       };
       let audio = null;
       if (b.include_audio !== false && spokenSummary) {
-        try { audio = await synthesizeSpeech(spokenSummary, meta.code, b.voice_id, b.pace || 1.0); } catch { audio = null; }
+        try { audio = await synthesizeSpeech(spokenSummary, meta.code, b.voice_id, b.pace || 1.0, activeKey); } catch { audio = null; }
       }
       return jsonResponse({ lesson, audio });
     }
@@ -751,7 +788,7 @@ export default async function handler(req) {
       ];
 
       const [profRaw, coachRaw, prism] = await Promise.all([
-        chatText(MODELS.professor, convo, 0.45, 2800, true),
+        chatText(MODELS.professor, convo, 0.45, 2800, true, activeKey),
         chatText(
           MODELS.coach,
           [
@@ -760,9 +797,10 @@ export default async function handler(req) {
           ],
           0.35,
           800,
-          true
+          true,
+          activeKey
         ),
-        scoreStudentTurn(b.topic_title, b.subtopic_title, b.level, b.user_text, targetNode),
+        scoreStudentTurn(b.topic_title, b.subtopic_title, b.level, b.user_text, targetNode, activeKey),
       ]);
 
       const prof = extractJson(profRaw);
@@ -793,7 +831,7 @@ export default async function handler(req) {
 
       let audio = null;
       if (b.include_audio !== false && spokenSummary) {
-        try { audio = await synthesizeSpeech(spokenSummary, meta.code, b.voice_id, b.pace || 1.0); } catch { audio = null; }
+        try { audio = await synthesizeSpeech(spokenSummary, meta.code, b.voice_id, b.pace || 1.0, activeKey); } catch { audio = null; }
       }
 
       return jsonResponse({
@@ -839,7 +877,8 @@ export default async function handler(req) {
         ],
         0.45,
         1800,
-        true
+        true,
+        activeKey
       );
       return jsonResponse({
         topic: b.topic_title,
@@ -902,7 +941,7 @@ export default async function handler(req) {
     }
 
     if (req.method === 'POST' && route === '/stt') {
-      const key = requireApiKey();
+      const key = requireApiKey(activeKey);
       const form = await req.formData();
       const file = form.get('file');
       if (!file) return jsonResponse({ detail: 'Empty audio upload.' }, 400);
@@ -936,7 +975,7 @@ export default async function handler(req) {
 
     if (req.method === 'POST' && route === '/tts') {
       const b = await req.json();
-      return jsonResponse(await synthesizeSpeech(b.text, b.language_code || DEFAULT_LANGUAGE, b.voice_id, b.pace || 1.0));
+      return jsonResponse(await synthesizeSpeech(b.text, b.language_code || DEFAULT_LANGUAGE, b.voice_id, b.pace || 1.0, activeKey));
     }
 
     if (req.method === 'POST' && route === '/xray') {
@@ -952,7 +991,7 @@ export default async function handler(req) {
             target_language_code: 'en-IN',
             mode: 'modern-colloquial',
             model: MODELS.translate,
-          });
+          }, 45000, activeKey);
           if (enResp?.translated_text) anchorEn = enResp.translated_text;
         } catch {
           anchorEn = clean;
@@ -975,7 +1014,7 @@ export default async function handler(req) {
               mode: modeId,
               model: MODELS.translate,
               output_script: modeId !== 'formal' ? 'spoken-form-in-native' : 'fully-native',
-            });
+            }, 45000, activeKey);
             native = tr?.translated_text || '';
           } catch {
             native = '';
@@ -986,7 +1025,7 @@ export default async function handler(req) {
                 input: native,
                 source_language_code: target,
                 target_language_code: 'en-IN',
-              });
+              }, 45000, activeKey);
               roman = tl?.transliterated_text || '';
             } catch {
               roman = '';

@@ -1,6 +1,6 @@
 import { useEffect, useState } from 'react';
 import { X, KeyRound, User, CheckCircle2, Loader2, ShieldCheck } from 'lucide-react';
-import { fetchSettingsStatus, saveSarvamApiKey } from '../api';
+import { clearStoredApiKey, fetchSettingsStatus, saveSarvamApiKey } from '../api';
 import BrandLogo from './BrandLogo';
 
 export default function SettingsModal({ profile, onSaveProfile, languages, onClose, onNotify }) {
@@ -9,9 +9,10 @@ export default function SettingsModal({ profile, onSaveProfile, languages, onClo
   const [defaultLang, setDefaultLang] = useState(profile?.defaultLang || 'hi-IN');
 
   const [apiKey, setApiKey] = useState('');
-  const [keyStatus, setKeyStatus] = useState({ has_api_key: false, masked_hint: '' });
+  const [keyStatus, setKeyStatus] = useState({ has_api_key: false, masked_hint: '', platform: 'local', key_source: '' });
   const [savingKey, setSavingKey] = useState(false);
   const [keyErr, setKeyErr] = useState('');
+  const isNetlify = keyStatus.platform === 'netlify';
 
   useEffect(() => {
     fetchSettingsStatus()
@@ -34,13 +35,35 @@ export default function SettingsModal({ profile, onSaveProfile, languages, onClo
     setSavingKey(true);
     try {
       const res = await saveSarvamApiKey(apiKey.trim());
-      setKeyStatus({ has_api_key: true, masked_hint: res.masked_hint });
+      setKeyStatus((prev) => ({
+        ...prev,
+        has_api_key: true,
+        masked_hint: res.masked_hint,
+        platform: res.platform || prev.platform,
+        key_source: res.key_source || (res.mode === 'browser' ? 'browser' : prev.key_source),
+      }));
       setApiKey('');
-      onNotify?.('SARVAM_API_KEY updated in .env and activated live.');
+      onNotify?.(
+        res.mode === 'browser'
+          ? 'SARVAM_API_KEY saved for this browser and activated live.'
+          : 'SARVAM_API_KEY updated in .env and activated live.'
+      );
     } catch (err) {
       setKeyErr(err.message || 'Could not save API key.');
     } finally {
       setSavingKey(false);
+    }
+  };
+
+  const handleResetBrowserKey = async () => {
+    clearStoredApiKey();
+    setKeyErr('');
+    try {
+      const res = await fetchSettingsStatus();
+      setKeyStatus(res);
+      onNotify?.('Reverted to the default Netlify SARVAM_API_KEY.');
+    } catch {
+      setKeyStatus((prev) => ({ ...prev, key_source: 'env' }));
     }
   };
 
@@ -54,7 +77,11 @@ export default function SettingsModal({ profile, onSaveProfile, languages, onClo
               <h3 className="serif-display" style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
                 <span className="brand-vishwaguru" style={{ fontSize: 22 }}>विश्वगुरु</span> Settings
               </h3>
-              <div className="studio-sub">Student profile and local Sarvam API key configuration</div>
+              <div className="studio-sub">
+                {isNetlify
+                  ? 'Student profile and browser Sarvam API key override'
+                  : 'Student profile and local Sarvam API key configuration'}
+              </div>
             </div>
           </div>
           <button type="button" className="icon-btn" onClick={onClose} aria-label="Close settings">
@@ -120,7 +147,7 @@ export default function SettingsModal({ profile, onSaveProfile, languages, onClo
         <form onSubmit={handleSaveKey} className="settings-section" style={{ marginTop: 14 }}>
           <div className="hud-title">
             <span style={{ display: 'inline-flex', alignItems: 'center', gap: 6, color: 'var(--ink)' }}>
-              <KeyRound size={13} /> Sarvam API Key (.env)
+              <KeyRound size={13} /> {isNetlify ? 'Sarvam API Key' : 'Sarvam API Key (.env)'}
             </span>
             <span className={`tag ${keyStatus.has_api_key ? 'teal' : ''}`}>
               {keyStatus.has_api_key ? (
@@ -149,8 +176,13 @@ export default function SettingsModal({ profile, onSaveProfile, languages, onClo
             />
             <button type="submit" className="btn-primary" disabled={savingKey}>
               {savingKey ? <Loader2 size={14} className="spin" /> : <ShieldCheck size={14} />}
-              Update .env Key
+              {isNetlify ? 'Save API Key' : 'Update .env Key'}
             </button>
+            {isNetlify && keyStatus.key_source === 'browser' && (
+              <button type="button" className="btn-secondary" onClick={handleResetBrowserKey}>
+                Reset to Default
+              </button>
+            )}
           </div>
 
           {keyErr && <div className="error-banner" style={{ marginTop: 10 }}>{keyErr}</div>}

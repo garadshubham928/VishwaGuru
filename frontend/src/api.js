@@ -1,4 +1,26 @@
 const JSON_HEADERS = { 'Content-Type': 'application/json' };
+const CUSTOM_KEY_STORAGE = 'vishwaguru_api_key_v1';
+
+export function getStoredApiKey() {
+  try {
+    return (localStorage.getItem(CUSTOM_KEY_STORAGE) || '').trim();
+  } catch {
+    return '';
+  }
+}
+
+export function clearStoredApiKey() {
+  try {
+    localStorage.removeItem(CUSTOM_KEY_STORAGE);
+  } catch {
+    // ignore storage errors
+  }
+}
+
+function apiHeaders(extra = {}) {
+  const customKey = getStoredApiKey();
+  return customKey ? { ...extra, 'X-Sarvam-Api-Key': customKey } : extra;
+}
 
 async function handleResponse(res) {
   if (!res.ok) {
@@ -15,28 +37,37 @@ async function handleResponse(res) {
 }
 
 export async function fetchConfig() {
-  const res = await fetch('/api/config');
+  const res = await fetch('/api/config', { headers: apiHeaders() });
   return handleResponse(res);
 }
 
 export async function fetchSettingsStatus() {
-  const res = await fetch('/api/settings/status');
+  const res = await fetch('/api/settings/status', { headers: apiHeaders() });
   return handleResponse(res);
 }
 
 export async function saveSarvamApiKey(apiKey) {
+  const cleaned = String(apiKey || '').trim().replace(/^["']|["']$/g, '');
   const res = await fetch('/api/settings/api-key', {
     method: 'POST',
-    headers: JSON_HEADERS,
-    body: JSON.stringify({ api_key: apiKey }),
+    headers: apiHeaders(JSON_HEADERS),
+    body: JSON.stringify({ api_key: cleaned }),
   });
-  return handleResponse(res);
+  const data = await handleResponse(res);
+  if (data.mode === 'browser' || data.platform === 'netlify') {
+    try {
+      localStorage.setItem(CUSTOM_KEY_STORAGE, cleaned);
+    } catch {
+      // ignore storage errors
+    }
+  }
+  return data;
 }
 
 export async function createCustomTopic(prompt, languageCode) {
   const res = await fetch('/api/topics/custom', {
     method: 'POST',
-    headers: JSON_HEADERS,
+    headers: apiHeaders(JSON_HEADERS),
     body: JSON.stringify({ prompt, language_code: languageCode }),
   });
   return handleResponse(res);
@@ -45,7 +76,7 @@ export async function createCustomTopic(prompt, languageCode) {
 export async function startTutorSession(payload) {
   const res = await fetch('/api/tutor/start', {
     method: 'POST',
-    headers: JSON_HEADERS,
+    headers: apiHeaders(JSON_HEADERS),
     body: JSON.stringify(payload),
   });
   return handleResponse(res);
@@ -54,7 +85,7 @@ export async function startTutorSession(payload) {
 export async function askTutorQuestion(payload) {
   const res = await fetch('/api/tutor/ask', {
     method: 'POST',
-    headers: JSON_HEADERS,
+    headers: apiHeaders(JSON_HEADERS),
     body: JSON.stringify(payload),
   });
   return handleResponse(res);
@@ -63,7 +94,7 @@ export async function askTutorQuestion(payload) {
 export async function fetchQuickQuiz(payload) {
   const res = await fetch('/api/tutor/quiz', {
     method: 'POST',
-    headers: JSON_HEADERS,
+    headers: apiHeaders(JSON_HEADERS),
     body: JSON.stringify(payload),
   });
   return handleResponse(res);
@@ -72,7 +103,7 @@ export async function fetchQuickQuiz(payload) {
 export async function fetchStudyMaterials(payload) {
   const res = await fetch('/api/materials', {
     method: 'POST',
-    headers: JSON_HEADERS,
+    headers: apiHeaders(JSON_HEADERS),
     body: JSON.stringify(payload),
   });
   return handleResponse(res);
@@ -81,7 +112,7 @@ export async function fetchStudyMaterials(payload) {
 export async function downloadStudyPdf(payload) {
   const res = await fetch('/api/materials/pdf', {
     method: 'POST',
-    headers: JSON_HEADERS,
+    headers: apiHeaders(JSON_HEADERS),
     body: JSON.stringify(payload),
   });
   if (!res.ok) throw new Error('Could not generate PDF.');
@@ -91,7 +122,7 @@ export async function downloadStudyPdf(payload) {
 export async function openMultilingualPrintSheet(payload) {
   const res = await fetch('/api/materials/print-sheet', {
     method: 'POST',
-    headers: JSON_HEADERS,
+    headers: apiHeaders(JSON_HEADERS),
     body: JSON.stringify(payload),
   });
   if (!res.ok) throw new Error('Could not open print sheet.');
@@ -106,7 +137,7 @@ export async function transcribeAudioBlob(blob, languageCode = 'unknown', mode =
   form.append('file', cleanBlob, `speech.${ext}`);
   form.append('language_code', languageCode);
   form.append('mode', mode);
-  const res = await fetch('/api/stt', { method: 'POST', body: form });
+  const res = await fetch('/api/stt', { method: 'POST', headers: apiHeaders(), body: form });
   return handleResponse(res);
 }
 
@@ -118,14 +149,14 @@ export async function fetchMicGreeting(languageCode, voiceId, pace = 1.0, event 
     event,
     student_name: studentName || '',
   });
-  const res = await fetch(`/api/classroom/mic-greeting?${qs.toString()}`);
+  const res = await fetch(`/api/classroom/mic-greeting?${qs.toString()}`, { headers: apiHeaders() });
   return handleResponse(res);
 }
 
 export async function synthesizeSpeech({ text, languageCode, voiceId, pace = 1.0 }) {
   const res = await fetch('/api/tts', {
     method: 'POST',
-    headers: JSON_HEADERS,
+    headers: apiHeaders(JSON_HEADERS),
     body: JSON.stringify({
       text,
       language_code: languageCode,
@@ -139,7 +170,7 @@ export async function synthesizeSpeech({ text, languageCode, voiceId, pace = 1.0
 export async function fetchRegisterXRay({ text, targetLanguageCode, sourceLanguageCode = 'en-IN' }) {
   const res = await fetch('/api/xray', {
     method: 'POST',
-    headers: JSON_HEADERS,
+    headers: apiHeaders(JSON_HEADERS),
     body: JSON.stringify({
       text,
       target_language_code: targetLanguageCode,
