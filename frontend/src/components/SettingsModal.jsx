@@ -133,9 +133,9 @@ export default function SettingsModal({ profile, onSaveProfile, languages, onClo
             </span>
           </div>
 
-          <p className="studio-sub" style={{ margin: '0 0 10px', fontSize: 12 }}>
+          {/* <p className="studio-sub" style={{ margin: '0 0 10px', fontSize: 12 }}>
             Updates <code>SARVAM_API_KEY</code> in your local <code>.env</code> and reloads the live Sarvam SDK client immediately. Keys are never echoed back in full or logged.
-          </p>
+          </p> */}
 
           <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap' }}>
             <input
