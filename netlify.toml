@@ -1,0 +1,17 @@
+[build]
+  command = "npm --prefix frontend ci && npm --prefix frontend run build"
+  publish = "frontend/dist"
+
+[functions]
+  directory = "netlify/functions"
+  node_bundler = "esbuild"
+
+[build.environment]
+  NODE_VERSION = "20"
+
+# Single-Page Application fallback for React client-side routing.
+# Netlify Functions v2 (`config.path = "/api/*"`) automatically takes precedence for /api/* routes.
+[[redirects]]
+  from = "/*"
+  to = "/index.html"
+  status = 200
